@@ -1,4 +1,4 @@
-// المصحف الشريف — يحفظ الصفحة والأذكار على الهاتف ليعمل بدون إنترنت
+// v2 — المصحف الشريف — يحفظ الصفحة والأذكار على الهاتف ليعمل بدون إنترنت
 const CACHE = 'mushaf-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable.png'];
 const ADHKAR = [75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,98].map(n => '../adhkar/' + n + '.mp3');
@@ -23,6 +23,13 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin && !url.pathname.includes('/hamdan/') && !url.pathname.includes('/adhkar/') && !/icon-/.test(url.pathname) && !fonts) return;   // التلاوات تُشغَّل من مصدرها مباشرة
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
+    if (req.mode === 'navigate') {            // الصفحة: أحدث نسخة أولًا، والمحفوظة عند انقطاع الإنترنت
+      try {
+        const r = await fetch(req, { cache: 'no-cache' });
+        if (r && r.ok) { c.put('./index.html', r.clone()); return r; }
+      } catch (err) {}
+      return (await c.match('./index.html')) || (await c.match(req, { ignoreSearch: true })) || Response.error();
+    }
     const hit = await c.match(req, { ignoreSearch: true });
     const net = fetch(req).then(r => { if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; }).catch(() => null);
     if (hit) { e.waitUntil(net); return hit; }
